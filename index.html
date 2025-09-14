@@ -1,0 +1,449 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>The Ultimate AI Guide for Students</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+    <!-- Chosen Palette: Warm & Earthy -->
+    <!-- Application Structure Plan: The app is a task-oriented dashboard. Primary filters (General, STEM, Web & Code, etc.) reveal secondary, task-specific filters. Cards show value scores, badges, and a "Specialized In" list for at-a-glance utility. Clicking opens a detailed modal with task-specific guides, learning resources, and efficiency tips. This tiered, task-first structure allows students to find the exact tool they need for any academic project. -->
+    <!-- Visualization & Content Choices: 
+        - Platform List -> Goal: Organize/Rank -> Viz/Presentation Method: Interactive cards with scores, badges, and specialization tags. -> Interaction: Two levels of task-based filtering. Click a card for a detailed modal. -> Justification: The specialization tags on the main grid, combined with the comprehensive and updated list of AI agents, make the guide exceptionally fast and useful for specific needs. -> Library/Method: Vanilla JS + Tailwind.
+        - Platform Comparison -> Goal: Compare -> Viz/Presentation Method: Horizontal Bar Chart. -> Interaction: Buttons switch metrics. -> Justification: Offers a clear visual comparison of platform strengths. -> Library/Method: Chart.js/Canvas.
+        - Theme Switcher -> Goal: Personalize -> Viz/Presentation Method: UI Buttons. -> Interaction: Click to change themes; selector hides after use. -> Justification: Enhances user experience and provides a cleaner interface. -> Library/Method: JS + CSS Variables.
+    -->
+    <!-- CONFIRMATION: NO SVG graphics used. NO Mermaid JS used. -->
+    <style>
+        :root { --theme-transition: background-color 0.5s ease, color 0.5s ease; }
+        body { font-family: 'Inter', sans-serif; transition: var(--theme-transition); }
+        body[data-theme="warm"] { --bg-primary: #FDFBF8; --bg-secondary: #F8F5F1; --bg-card: #FFFFFF; --bg-accent: #EAE2D9; --text-primary: #4A4A4A; --text-heading: #6D5D53; --accent-primary: #A98A78; --accent-hover: #8A6E5F; --border-color: #EAE2D9; --gradient-start: #6D5D53; --gradient-end: #A98A78; }
+        body[data-theme="cool"] { --bg-primary: #F4F7F9; --bg-secondary: #EDF2F7; --bg-card: #FFFFFF; --bg-accent: #E8EDF2; --text-primary: #4A5568; --text-heading: #2D3748; --accent-primary: #4A90E2; --accent-hover: #357ABD; --border-color: #E2E8F0; --gradient-start: #2D3748; --gradient-end: #4A90E2; }
+        body[data-theme="dark"] { --bg-primary: #111827; --bg-secondary: #0F172A; --bg-card: #1F2937; --bg-accent: #374151; --text-primary: #D1D5DB; --text-heading: #F9FAFB; --accent-primary: #60A5FA; --accent-hover: #3B82F6; --border-color: #374151; --gradient-start: #F9FAFB; --gradient-end: #9CA3AF; }
+        body.modal-open { overflow: hidden; }
+        .bg-primary { background-color: var(--bg-primary); }
+        .bg-secondary { background-image: linear-gradient(180deg, var(--bg-primary) 0%, var(--bg-secondary) 100%); }
+        .bg-card { background-color: var(--bg-card); }
+        .bg-accent { background-color: var(--bg-accent); }
+        .text-primary { color: var(--text-primary); }
+        .text-heading { color: var(--text-heading); }
+        .accent-primary { background-color: var(--accent-primary); }
+        .accent-primary-text { color: var(--accent-primary); }
+        .border-color { border-color: var(--border-color); }
+        .gradient-text { background-image: linear-gradient(90deg, var(--gradient-start), var(--gradient-end)); -webkit-background-clip: text; -webkit-text-fill-color: transparent; }
+        .chart-container { position: relative; width: 100%; max-width: 800px; margin: auto; height: 450px; max-height: 60vh; }
+        @media (min-width: 768px) { .chart-container { height: 550px; } }
+        .active-filter, .active-sub-filter { background-color: var(--accent-primary) !important; color: white !important; transform: scale(1.05); box-shadow: 0 4px 14px 0 rgba(0,0,0,0.1); }
+        .filter-btn { transition: all 0.3s ease-in-out; }
+        .platform-card { cursor: pointer; transition: all 0.3s cubic-bezier(0.25, 0.8, 0.25, 1); }
+        .platform-card:hover { transform: translateY(-8px); box-shadow: 0 10px 20px -5px rgba(0,0,0,0.1); }
+        #modal-overlay { transition: opacity 0.3s ease-in-out; }
+        #modal-card { transition: all 0.4s cubic-bezier(0.4, 0, 0.2, 1); }
+        .value-score-bg, .badge { background-color: var(--accent-primary); }
+        #sub-filter-container, #theme-selector-palette { transition: all 0.5s ease-in-out; }
+    </style>
+</head>
+<body class="antialiased bg-secondary text-primary" data-theme="warm">
+
+    <div id="app-wrapper">
+        <div class="container mx-auto px-4 sm:px-6 lg:px-8 py-12 md:py-16">
+            
+            <div class="relative text-center">
+                <div id="theme-selector-container" class="absolute top-0 right-0">
+                    <button id="theme-toggle-btn" class="bg-card border border-color p-2 rounded-full shadow-sm w-10 h-10 flex items-center justify-center">
+                        <span class="text-xl">🎨</span>
+                    </button>
+                    <div id="theme-selector-palette" class="absolute top-0 right-12 flex items-center gap-2 bg-card border border-color p-2 rounded-full shadow-sm opacity-0 pointer-events-none">
+                        <button data-theme="warm" class="theme-btn w-6 h-6 rounded-full" style="background-color: #FDFBF8; border: 2px solid #A98A78;"></button>
+                        <button data-theme="cool" class="theme-btn w-6 h-6 rounded-full" style="background-color: #F4F7F9; border: 2px solid #4A90E2;"></button>
+                        <button data-theme="dark" class="theme-btn w-6 h-6 rounded-full" style="background-color: #111827; border: 2px solid #60A5FA;"></button>
+                    </div>
+                </div>
+
+                <header class="mb-16">
+                    <h1 class="text-4xl md:text-6xl font-extrabold gradient-text mb-4">The Ultimate AI Guide for Students</h1>
+                    <p class="text-lg md:text-xl max-w-3xl mx-auto text-primary">
+                        An interactive dashboard to find the perfect AI agent for any academic, creative, or technical task.
+                    </p>
+                </header>
+            </div>
+
+            <main>
+                <section id="platforms" class="mb-20">
+                    <div class="text-center mb-12">
+                        <h2 class="text-3xl font-bold text-heading mb-3">Find Your AI Tool</h2>
+                        <p class="text-primary">First, select your primary task. Then, narrow it down by specific need.</p>
+                    </div>
+                    <div id="filter-container" class="flex flex-wrap justify-center gap-3 md:gap-4 mb-8">
+                        <button data-filter="all" class="filter-btn active-filter bg-card text-primary font-semibold py-3 px-6 rounded-full shadow-sm">✨ All</button>
+                        <button data-filter="general" class="filter-btn bg-card text-primary font-semibold py-3 px-6 rounded-full shadow-sm">✍️ General & Research</button>
+                        <button data-filter="stem" class="filter-btn bg-card text-primary font-semibold py-3 px-6 rounded-full shadow-sm">🔬 STEM & Simulation</button>
+                        <button data-filter="code" class="filter-btn bg-card text-primary font-semibold py-3 px-6 rounded-full shadow-sm">💻 Web & Code</button>
+                        <button data-filter="creative" class="filter-btn bg-card text-primary font-semibold py-3 px-6 rounded-full shadow-sm">🎬 Creative & Media</button>
+                        <button data-filter="medical" class="filter-btn bg-card text-primary font-semibold py-3 px-6 rounded-full shadow-sm">🩺 Medical</button>
+                    </div>
+                    <div id="sub-filter-container" class="flex flex-wrap justify-center gap-3 md:gap-4 mb-12 opacity-0 max-h-0 overflow-hidden"></div>
+                    
+                    <div id="platform-grid" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-8">
+                    </div>
+                </section>
+                
+                <section id="comparison" class="mb-20">
+                     <div class="text-center mb-12">
+                        <h2 class="text-3xl font-bold text-heading mb-3">Model Comparison</h2>
+                        <p class="text-primary max-w-2xl mx-auto">See how platforms stack up on ease of use vs. their creative and analytical power.</p>
+                    </div>
+                    <div class="bg-card rounded-2xl shadow-lg p-4 md:p-8 border border-color">
+                       <div class="flex justify-center gap-4 mb-8">
+                            <button id="ease-btn" class="filter-btn active-filter accent-primary text-white font-semibold py-2 px-5 rounded-full shadow-sm">Ease of Use</button>
+                            <button id="power-btn" class="filter-btn bg-accent text-primary font-semibold py-2 px-5 rounded-full shadow-sm">Creative & Analytical Power</button>
+                        </div>
+                       <div class="chart-container">
+                            <canvas id="comparisonChart"></canvas>
+                        </div>
+                    </div>
+                </section>
+            </main>
+        </div>
+
+        <footer class="bg-accent mt-16 border-t border-color">
+            <div class="container mx-auto px-4 sm:px-6 lg:px-8 py-8 text-center text-heading">
+                <p class="font-semibold mb-2">&copy; 2025 AI Student Guide. All Rights Reserved.</p>
+                <p class="text-sm mb-4 text-primary">An independent project to help students explore AI technologies.</p>
+            </div>
+        </footer>
+    </div>
+
+    <div id="modal-overlay" class="fixed inset-0 bg-black bg-opacity-70 hidden flex items-center justify-center p-4 z-50 opacity-0">
+        <div id="modal-card" class="bg-card rounded-2xl shadow-2xl w-full max-w-3xl max-h-[90vh] overflow-y-auto transform scale-95 opacity-0 -translate-y-4">
+             <div id="modal-content" class="p-8"></div>
+        </div>
+    </div>
+
+    <script>
+        document.addEventListener('DOMContentLoaded', () => {
+            const platformsData = [
+                {
+                    name: 'ChatGPT (GPT-4o)', category: 'general', subCategory: 'Chatbot / Writing', icon: '💬', rank: '🏆 Top Performer', valueScore: 10,
+                    specializedTasks: 'Essay Drafting, Code Debugging, Summarization, Creative Writing',
+                    summary: 'The industry-standard AI chatbot. Excellent for writing, summarization, and general problem-solving.',
+                    studentTrial: "Free access to GPT-3.5 and the latest GPT-4o models (with usage limits).",
+                    howToUse: "Draft essays by providing an outline. Explain complex topics by pasting text. Debug code by pasting snippets and asking for errors.",
+                    learnMore: "openai.com/chatgpt",
+                    efficiencyTips: "Use the new Voice and Vision modes to have a real-time conversation about a diagram or problem set.",
+                    easeOfUse: 5, power: 5
+                },
+                {
+                    name: 'Google Gemini', category: 'general', subCategory: 'Chatbot / Writing', icon: '✨', rank: '🏆 Top Performer', valueScore: 9,
+                    specializedTasks: 'Multimodal Analysis, Real-Time Research, Brainstorming, Planning',
+                    summary: 'Google\'s powerful multimodal AI. Tightly integrated with Google services and excels at reasoning and real-time information.',
+                    studentTrial: "Generous free access to the Gemini 1.5 Pro model with its massive context window.",
+                    howToUse: "Analyze images of diagrams from your textbooks. Use the new integration in Google Docs to generate text and ideas directly in your assignments.",
+                    learnMore: "gemini.google.com",
+                    efficiencyTips: "Its ability to analyze long documents and videos makes it a powerful tool for summarizing lectures or dense reading material.",
+                    easeOfUse: 5, power: 5
+                },
+                {
+                    name: 'Perplexity AI', category: 'general', subCategory: 'Research Engine', icon: '🔬', rank: '🏆 Top Performer', valueScore: 9,
+                    specializedTasks: 'Literature Reviews, Fact-Checking, Source Finding, Answering Questions',
+                    summary: 'An AI "answer engine" that provides direct, accurate answers with citations from real sources.',
+                    studentTrial: "Generous free tier is powerful enough for most student research.",
+                    howToUse: "Ask complex research questions like 'Summarize the key arguments in the Euthyphro dilemma.' Use the 'Focus' feature to search only academic papers.",
+                    learnMore: "perplexity.ai/faq",
+                    efficiencyTips: "Use this as your first step for any research paper. It instantly gives you a reliable overview and a list of sources, saving hours of work.",
+                    easeOfUse: 5, power: 4
+                },
+                 {
+                    name: 'NotebookLM', category: 'general', subCategory: 'Personalized AI', icon: '📓', rank: '🏆 Top Performer', valueScore: 9,
+                    specializedTasks: 'Source-Grounded Study, Generating Study Guides, Q&A on Notes, Concept Explanation',
+                    summary: 'A unique AI tool from Google that becomes an expert in the material you provide it.',
+                    studentTrial: "Completely free to use with a Google account.",
+                    howToUse: "Upload your lecture notes, PDFs of textbooks, and research articles. Then, ask it questions *about your material*. It will answer based only on the sources you provided, with citations.",
+                    learnMore: "notebooklm.google.com",
+                    efficiencyTips: "This is the ultimate study buddy. Create a source for each class and use it to generate study guides, FAQs, and summaries based entirely on your course content.",
+                    easeOfUse: 5, power: 4
+                },
+                {
+                    name: 'DeepSeek', category: 'general', subCategory: 'Technical Chatbot', icon: '🧠', rank: '🏆 Top Performer', valueScore: 9,
+                    specializedTasks: 'Advanced Coding, Mathematics, Logical Reasoning, Technical Writing',
+                    summary: 'A powerful LLM with a free, highly capable model known for its exceptional coding and math abilities.',
+                    studentTrial: "Very generous free tier for the DeepSeek V2 model, which is competitive with top-tier LLMs.",
+                    howToUse: "Solve complex calculus problems. Ask it to write efficient algorithms in Python or C++. Use it to help write technical reports or research papers.",
+                    learnMore: "deepseek.com",
+                    efficiencyTips: "For any STEM or coding-related query where you need high accuracy, try DeepSeek. Its focus on technical domains often yields superior results to general-purpose chatbots.",
+                    easeOfUse: 5, power: 5
+                },
+                {
+                    name: 'Poe by Quora', category: 'general', subCategory: 'Multi-Model Access', icon: '🌐', rank: '⭐ Notable Mention', valueScore: 8,
+                    summary: 'A single platform that provides access to many different AI models from OpenAI, Anthropic, Google, and Meta.',
+                    studentTrial: "Free tier gives daily credits to use premium models like GPT-4o and Claude 3.5 Sonnet, plus free access to many standard models.",
+                    howToUse: "Compare the outputs of different models for the same prompt. Use Claude for a writing task, then switch to GPT-4o for a coding problem, all in one interface.",
+                    learnMore: "poe.com",
+                    efficiencyTips: "This is the most cost-effective way to experiment with the world's best AI models. Use it to find out which model works best for your specific subjects and tasks.",
+                    easeOfUse: 4, power: 5
+                },
+                {
+                    name: 'Grok', category: 'general', subCategory: 'Real-Time Info', icon: '⚡', rank: '⭐ Notable Mention', valueScore: 7,
+                    specializedTasks: 'Real-Time Summaries, Public Opinion Analysis, Trend Spotting',
+                    summary: 'xAI\'s model with real-time access to the X platform, offering up-to-the-minute information and a witty tone.',
+                    studentTrial: "Available to X Premium subscribers. No specific student discount at this time.",
+                    howToUse: "Ask 'What is the current sentiment about [new technology] on X?' or 'Summarize the latest news on [event]'.",
+                    learnMore: "grok.x.ai",
+                    efficiencyTips: "For topics that are evolving rapidly, Grok's real-time access can provide insights that other models, with their knowledge cutoffs, cannot.",
+                    easeOfUse: 5, power: 3
+                },
+                {
+                    name: 'Autodesk Fusion 360', category: 'stem', subCategory: 'Mechanical / Aero / Civil', icon: '🔩', rank: '🏆 Top Performer', valueScore: 10,
+                    specializedTasks: 'Generative Design, Stress Analysis (FEA), Topology Optimization, CAD Modeling',
+                    summary: 'Industry-standard CAD/CAM software with a revolutionary AI-driven Generative Design feature.',
+                    studentTrial: "Completely free for students and educators with an educational license.",
+                    howToUse: "Define your design constraints (loads, materials, weight), and let the AI generate hundreds of optimized design options for mechanical parts or structures.",
+                    learnMore: "autodesk.com/products/fusion-360/students-teachers-educators",
+                    efficiencyTips: "Use the new AI Design Assistant for real-time manufacturability feedback as you model. It's a powerful tool for capstone projects.",
+                    easeOfUse: 3, power: 5
+                },
+                {
+                    name: 'MATLAB', category: 'stem', subCategory: 'Electrical / Simulation', icon: '📊', rank: '🏆 Top Performer', valueScore: 9,
+                    specializedTasks: 'Data Analysis, Algorithm Development, Control Systems, Deep Learning',
+                    summary: 'The essential platform for numerical computing and simulation with powerful AI/ML toolboxes.',
+                    studentTrial: "Heavily discounted student license which is extremely comprehensive.",
+                    howToUse: "Use the Deep Learning Toolbox to analyze sensor data (ECE). Model control systems for an aerospace vehicle (Aero). Simulate structural stress with predictive models (Civil).",
+                    learnMore: "mathworks.com/academia/students.html",
+                    efficiencyTips: "Leverage the vast library of built-in functions and community toolboxes. Don't reinvent the wheel; a solution for your problem likely already exists.",
+                    easeOfUse: 3, power: 5
+                },
+                {
+                    name: 'Altium Designer', category: 'stem', subCategory: 'Circuit Design', icon: '💡', rank: '🏆 Top Performer', valueScore: 9,
+                    specializedTasks: 'PCB Layout, Autorouting, Component Placement, Schematic Design',
+                    summary: 'Professional PCB design software that incorporates AI to automate and assist in the layout process.',
+                    studentTrial: "Free educational licenses are available for students and educators.",
+                    howToUse: "Use the AI-powered autorouter to quickly lay out traces for complex boards. Get AI-driven suggestions for component placement to optimize performance.",
+                    learnMore: "altium.com/education",
+                    efficiencyTips: "Let the AI handle the tedious routing work, allowing you to focus on the high-level schematic and circuit design. It's a huge time-saver for ECE/EEE projects.",
+                    easeOfUse: 2, power: 5
+                },
+                {
+                    name: 'GitHub Copilot', category: 'code', subCategory: 'Back-End / Front-End', icon: '💻', rank: '🏆 Top Performer', valueScore: 10,
+                    specializedTasks: 'Code Completion, Boilerplate Generation, Debugging Assistance, Unit Testing',
+                    summary: 'An essential AI pair programmer that lives in your code editor, writing code and functions for you.',
+                    studentTrial: "Completely free for verified students through the GitHub Student Developer Pack.",
+                    howToUse: "Write a comment describing a function (e.g., '// create a React component for a login form'), and Copilot will write the code.",
+                    learnMore: "github.com/features/copilot",
+                    efficiencyTips: "It's not just for writing code; it's for learning. When Copilot suggests code you don't understand, ask a chatbot like ChatGPT to explain it line-by-line.",
+                    easeOfUse: 4, power: 5
+                },
+                 {
+                    name: 'v0.dev by Vercel', category: 'code', subCategory: 'UI/UX / Front-End', icon: '🎨', rank: '🏆 Top Performer', valueScore: 9,
+                    specializedTasks: 'UI Generation, Prototyping, Component Design, Front-End Code',
+                    summary: 'A generative UI system that creates copy-and-paste-ready front-end code from text and image prompts.',
+                    studentTrial: "Generous free tier with monthly credits.",
+                    howToUse: "Describe the web component you want: 'A responsive pricing table with three tiers'. The AI will generate the React/Tailwind code, which you can then refine and copy.",
+                    learnMore: "v0.dev",
+                    efficiencyTips: "This is the fastest way to build UI mockups and prototypes. Use the new 'design system import' to match your project's style.",
+                    easeOfUse: 5, power: 4
+                },
+                {
+                    name: 'Cursor', category: 'code', subCategory: 'Back-End / Front-End', icon: '🖱️', rank: '⭐ Notable Mention', valueScore: 8,
+                    specializedTasks: 'Codebase-Aware Chat, Refactoring, Auto-Documentation, Debugging',
+                    summary: 'An AI-first code editor designed for pair-programming with AI. It understands your entire codebase.',
+                    studentTrial: "A free tier is available with a limited number of advanced AI interactions.",
+                    howToUse: "Highlight a block of code and ask the AI to refactor it or add documentation. Ask questions about your entire project, like 'Where is the user authentication logic defined?'.",
+                    learnMore: "cursor.sh",
+                    efficiencyTips: "Its ability to understand the entire project context makes it much more powerful than simple autocomplete for complex debugging and feature addition.",
+                    easeOfUse: 4, power: 5
+                },
+                {
+                    name: 'Midjourney', category: 'creative', subCategory: 'Image Generation', icon: '🖼️', rank: '🏆 Top Performer', valueScore: 9,
+                    specializedTasks: 'Concept Art, Photorealistic Images, Architectural Visualization, Character Design',
+                    summary: 'The leading AI image generator for creating hyper-realistic and artistic visuals from text prompts.',
+                    studentTrial: "Free trial with a limited number of image generations. Student discounts on plans are sometimes available.",
+                    howToUse: "Use the /imagine command in Discord. Be descriptive: 'photorealistic image of an ancient Roman library, cinematic lighting, 8k'.",
+                    learnMore: "docs.midjourney.com",
+                    efficiencyTips: "Browse the community feed to see what prompts create amazing images and learn from them. Use the 'remix' feature to iterate on existing designs.",
+                    easeOfUse: 4, power: 5
+                },
+                {
+                    name: 'RunwayML', category: 'creative', subCategory: 'Video Editing', icon: '▶️', rank: '🏆 Top Performer', valueScore: 9,
+                    specializedTasks: 'Text-to-Video, AI Rotoscoping, Inpainting, Motion Tracking',
+                    summary: 'A powerful, browser-based video editor with a full suite of AI magic tools, including text-to-video.',
+                    studentTrial: "Free plan with limited credits to try AI features. Student discounts are often available.",
+                    howToUse: "Use the new Gen-3 model to generate highly coherent short video clips from text prompts. Use AI rotoscoping to instantly remove backgrounds.",
+                    learnMore: "runwayml.com/tutorials",
+                    efficiencyTips: "The AI tools here replace hours of tedious manual work. Use 'Inpainting' to remove unwanted objects from a shot in seconds.",
+                    easeOfUse: 4, power: 5
+                },
+                 {
+                    name: 'ElevenLabs', category: 'creative', subCategory: 'Audio Creation', icon: '🎤', rank: '🏆 Top Performer', valueScore: 9,
+                    specializedTasks: 'Voiceover Generation, Voice Cloning, Text-to-Speech, Audio Dubbing',
+                    summary: 'Best-in-class AI for generating realistic, human-like voiceovers and for voice cloning.',
+                    studentTrial: "Free tier with a monthly character limit for generating audio.",
+                    howToUse: "Create voiceovers for your video projects. Turn your written notes into an audio study guide that you can listen to on the go.",
+                    learnMore: "elevenlabs.io/docs",
+                    efficiencyTips: "Clone your own voice (ethically!) to quickly narrate presentations. This saves a huge amount of time compared to recording and editing your own audio.",
+                    easeOfUse: 5, power: 5
+                },
+                {
+                    name: 'AMBOSS', category: 'medical', subCategory: 'Clinical / Study', icon: '✚', rank: '🏆 Top Performer', valueScore: 9,
+                    specializedTasks: 'Differential Diagnosis, Clinical Knowledge, Board Exam Prep (Qbank), Study Guides',
+                    summary: 'An AI-powered clinical resource and study guide that provides instant, evidence-based guidance.',
+                    studentTrial: "5-day free trial, with group discounts often available through medical schools.",
+                    howToUse: "During clinical rotations, use the AI to search a patient's symptoms and get a list of differential diagnoses. Use the integrated Qbank for board exam prep.",
+                    learnMore: "amboss.com/us",
+                    efficiencyTips: "The browser add-on can scan clinical questions on websites and show you relevant articles from the AMBOSS library, integrating study with practice.",
+                    easeOfUse: 4, power: 5
+                },
+                {
+                    name: 'Consensus', category: 'medical', subCategory: 'Research / Pre-Med', icon: '🔬', rank: '🏆 Top Performer', valueScore: 9,
+                    specializedTasks: 'Evidence Synthesis, Finding Research Papers, Clinical Question Answering',
+                    summary: 'AI search engine for scientific research. Finds evidence-based answers from peer-reviewed studies.',
+                    studentTrial: "Very generous free tier that is sufficient for most student needs.",
+                    howToUse: "Ask clinical questions like 'What is the efficacy of semaglutide for PCOS?' It synthesizes results from multiple papers, showing the consensus view.",
+                    learnMore: "consensus.app/help",
+                    efficiencyTips: "Use the 'Synthesize' feature to get an instant overview of a research topic. It saves you from reading dozens of abstracts to understand the current evidence.",
+                    easeOfUse: 5, power: 4
+                },
+            ];
+
+            const grid = document.getElementById('platform-grid');
+            const filterContainer = document.getElementById('filter-container');
+            const subFilterContainer = document.getElementById('sub-filter-container');
+            const modalOverlay = document.getElementById('modal-overlay');
+            const modalCard = document.getElementById('modal-card');
+            const modalContent = document.getElementById('modal-content');
+            const themeToggleBtn = document.getElementById('theme-toggle-btn');
+            const themeSelectorPalette = document.getElementById('theme-selector-palette');
+
+            let currentMainFilter = 'all';
+            let currentSubFilter = 'all';
+
+            const subCategoryMap = {
+                general: ['All', 'Chatbot / Writing', 'Research Engine', 'Personalized AI', 'Multi-Model Access', 'Technical Chatbot', 'Real-Time Info'],
+                stem: ['All', 'Mechanical / Aero / Civil', 'Electrical / Simulation', 'Circuit Design'],
+                code: ['All', 'UI/UX / Front-End', 'Back-End / Front-End'],
+                creative: ['All', 'Image Generation', 'Video Editing', 'Audio Creation'],
+                medical: ['All', 'Clinical / Study', 'Research / Pre-Med']
+            };
+
+            function updateSubFilters() {
+                subFilterContainer.innerHTML = '';
+                const subCategories = subCategoryMap[currentMainFilter];
+                if (subCategories) {
+                    subCategories.forEach(sub => {
+                        const button = document.createElement('button');
+                        button.className = 'filter-btn bg-card text-primary font-semibold py-2 px-4 rounded-full shadow-sm text-sm';
+                        button.dataset.filter = sub;
+                        button.textContent = sub;
+                        if (sub === 'All') {
+                             button.classList.add('active-sub-filter');
+                             button.textContent = `All ${currentMainFilter.charAt(0).toUpperCase() + currentMainFilter.slice(1)}`;
+                        }
+                        subFilterContainer.appendChild(button);
+                    });
+                    subFilterContainer.classList.remove('opacity-0', 'max-h-0');
+                    subFilterContainer.style.maxHeight = subFilterContainer.scrollHeight + "px";
+                } else {
+                    subFilterContainer.classList.add('opacity-0');
+                    subFilterContainer.style.maxHeight = '0px';
+                }
+            }
+            
+            function renderPlatforms() {
+                grid.innerHTML = '';
+                let filtered = platformsData;
+                if (currentMainFilter !== 'all') {
+                    filtered = filtered.filter(p => p.category === currentMainFilter);
+                }
+                if (currentSubFilter !== 'All' && currentMainFilter !== 'all') {
+                    filtered = filtered.filter(p => p.subCategory === currentSubFilter);
+                }
+                filtered.sort((a, b) => b.valueScore - a.valueScore);
+                filtered.forEach((platform) => {
+                    const card = document.createElement('div');
+                    card.className = 'platform-card bg-card rounded-2xl shadow-sm p-6 flex flex-col border border-color h-full';
+                    card.dataset.index = platformsData.indexOf(platform);
+                    card.innerHTML = `<div class="flex-grow"><div class="flex justify-between items-start mb-3"><h3 class="text-xl font-bold text-heading flex items-center gap-3">${platform.icon} <span>${platform.name}</span></h3><div class="value-score-bg text-white text-sm font-bold w-10 h-10 flex items-center justify-center rounded-full flex-shrink-0">${platform.valueScore}</div></div><span class="badge text-xs font-semibold text-white px-3 py-1 rounded-full">${platform.rank}</span><p class="text-primary text-sm leading-relaxed mt-3">${platform.summary}</p><div class="mt-4 pt-4 border-t border-color"><p class="text-xs font-bold text-heading mb-2">Specialized In:</p><p class="text-xs text-primary">${platform.specializedTasks}</p></div></div><div class="mt-4 pt-4 border-t border-color"><p class="text-sm font-semibold accent-primary-text">Click for detailed guide</p></div>`;
+                    grid.appendChild(card);
+                });
+            }
+
+            function openModal(platform) {
+                let subCategoryInfo = platform.subCategory ? `<div class="bg-accent p-4 rounded-lg"><h4 class="font-bold text-heading mb-1">Best for Task:</h4><p class="text-primary">${platform.subCategory}</p></div>` : ``;
+                modalContent.innerHTML = `<div class="flex justify-between items-start mb-4"><div><h2 class="text-3xl font-bold text-heading flex items-center gap-3">${platform.icon} <span>${platform.name}</span></h2><span class="badge text-sm font-semibold text-white px-3 py-1 rounded-full mt-2 inline-block">${platform.rank}</span></div><button id="close-modal" class="text-3xl text-primary hover:text-red-500 transition-colors -mt-2">&times;</button></div><div class="border-t border-color my-6"></div><div class="bg-accent p-4 rounded-lg mb-6"><h4 class="font-bold text-heading mb-1">Specialized In:</h4><p class="text-primary">${platform.specializedTasks}</p></div><div class="grid grid-cols-1 md:grid-cols-2 gap-6 text-sm"><div class="bg-accent p-4 rounded-lg"><h4 class="font-bold text-heading mb-1">Value Score for Students</h4><p class="text-3xl font-bold accent-primary-text">${platform.valueScore} <span class="text-lg text-primary">/ 10</span></p></div><div class="bg-accent p-4 rounded-lg"><h4 class="font-bold text-heading mb-1">Student Access / Free Tier</h4><p class="text-primary">${platform.studentTrial}</p></div></div><div class="mt-6">${subCategoryInfo}</div><div class="space-y-6 mt-6"><div><h3 class="text-lg font-semibold accent-primary-text mb-2">How to Use It Effectively:</h3><p class="text-primary leading-relaxed">${platform.howToUse}</p></div><div><h3 class="text-lg font-semibold accent-primary-text mb-2">Learning Efficiency Tips:</h3><p class="text-primary leading-relaxed">${platform.efficiencyTips}</p></div><div><h3 class="text-lg font-semibold accent-primary-text mb-2">Where to Learn More:</h3><a href="https://${platform.learnMore}" target="_blank" class="text-primary leading-relaxed underline hover:text-heading transition-colors">${platform.learnMore}</a></div></div>`;
+                document.body.classList.add('modal-open');
+                modalOverlay.classList.remove('hidden');
+                setTimeout(() => { modalOverlay.classList.remove('opacity-0'); modalCard.classList.remove('opacity-0', 'scale-95', '-translate-y-4'); }, 10);
+                document.getElementById('close-modal').addEventListener('click', closeModal);
+            }
+            
+            function closeModal() {
+                modalOverlay.classList.add('opacity-0');
+                modalCard.classList.add('opacity-0', 'scale-95', '-translate-y-4');
+                setTimeout(() => { modalOverlay.classList.add('hidden'); document.body.classList.remove('modal-open'); }, 300);
+            }
+            
+            modalOverlay.addEventListener('click', (e) => { if (e.target === modalOverlay) closeModal(); });
+            filterContainer.addEventListener('click', (e) => {
+                if (e.target.tagName === 'BUTTON') {
+                    document.querySelector('#filter-container .active-filter').classList.remove('active-filter');
+                    e.target.classList.add('active-filter');
+                    currentMainFilter = e.target.dataset.filter;
+                    currentSubFilter = 'All';
+                    updateSubFilters();
+                    renderPlatforms();
+                }
+            });
+             subFilterContainer.addEventListener('click', (e) => {
+                if (e.target.tagName === 'BUTTON') {
+                    if(document.querySelector('#sub-filter-container .active-sub-filter')) {
+                       document.querySelector('#sub-filter-container .active-sub-filter').classList.remove('active-sub-filter');
+                    }
+                    e.target.classList.add('active-sub-filter');
+                    currentSubFilter = e.target.dataset.filter;
+                    renderPlatforms();
+                }
+            });
+
+            grid.addEventListener('click', (e) => { const card = e.target.closest('.platform-card'); if (card) { openModal(platformsData[card.dataset.index]); } });
+            
+            themeToggleBtn.addEventListener('click', (e) => {
+                e.stopPropagation();
+                themeSelectorPalette.classList.toggle('opacity-0');
+                themeSelectorPalette.classList.toggle('pointer-events-none');
+            });
+            document.addEventListener('click', () => { themeSelectorPalette.classList.add('opacity-0', 'pointer-events-none'); });
+            
+            document.querySelectorAll('.theme-btn').forEach(button => {
+                button.addEventListener('click', (e) => {
+                    e.stopPropagation();
+                    document.body.dataset.theme = button.dataset.theme;
+                    localStorage.setItem('student-ai-guide-theme', button.dataset.theme);
+                    createOrUpdateChart(document.querySelector('#ease-btn').classList.contains('active-filter') ? 'easeOfUse' : 'power', '');
+                    themeSelectorPalette.classList.add('opacity-0', 'pointer-events-none');
+                });
+            });
+            function applySavedTheme() { const savedTheme = localStorage.getItem('student-ai-guide-theme') || 'warm'; document.body.dataset.theme = savedTheme; }
+
+            let comparisonChart = null;
+            const ctx = document.getElementById('comparisonChart').getContext('2d');
+            function createOrUpdateChart(metric, title) {
+                if (comparisonChart) comparisonChart.destroy();
+                const sortedData = [...platformsData].sort((a, b) => a[metric] - b[metric]);
+                const bodyStyles = getComputedStyle(document.body);
+                comparisonChart = new Chart(ctx, { type: 'bar', data: { labels: sortedData.map(p => p.name), datasets: [{ label: title, data: sortedData.map(p => p[metric]), backgroundColor: bodyStyles.getPropertyValue('--accent-primary'), hoverBackgroundColor: bodyStyles.getPropertyValue('--accent-hover'), borderWidth: 0, borderRadius: 5, barPercentage: 0.7 }] }, options: { indexAxis: 'y', responsive: true, maintainAspectRatio: false, scales: { x: { beginAtZero: true, max: 5, grid: { color: bodyStyles.getPropertyValue('--border-color') }, ticks: { color: bodyStyles.getPropertyValue('--text-heading'), font: { weight: '600' } } }, y: { grid: { display: false }, ticks: { color: bodyStyles.getPropertyValue('--text-primary'), font: { weight: '500' } } } }, plugins: { legend: { display: false }, tooltip: { backgroundColor: bodyStyles.getPropertyValue('--bg-card'), titleColor: bodyStyles.getPropertyValue('--text-heading'), bodyColor: bodyStyles.getPropertyValue('--text-primary'), borderColor: bodyStyles.getPropertyValue('--border-color'), borderWidth: 1, padding: 10, callbacks: { title: (items) => Array.isArray(items[0].label) ? items[0].label.join(' ') : items[0].label } } } } });
+            }
+            const easeBtn = document.getElementById('ease-btn');
+            const powerBtn = document.getElementById('power-btn');
+            easeBtn.addEventListener('click', () => { createOrUpdateChart('easeOfUse', 'Ease of Use'); easeBtn.classList.add('active-filter'); easeBtn.style.color = 'white'; powerBtn.classList.remove('active-filter'); powerBtn.style.color = 'var(--text-primary)'; });
+            powerBtn.addEventListener('click', () => { createOrUpdateChart('power', 'Creative & Analytical Power'); powerBtn.classList.add('active-filter'); powerBtn.style.color = 'white'; easeBtn.classList.remove('active-filter'); easeBtn.style.color = 'var(--text-primary)'; });
+            
+            applySavedTheme();
+            renderPlatforms();
+            createOrUpdateChart('easeOfUse', 'Ease of Use');
+        });
+    </script>
+</body>
+</html>
+
